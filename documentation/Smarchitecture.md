@@ -41,29 +41,6 @@ This document details the general structure that all vehicles that touch some pa
 
 
 ## Graphical
-Large images, zooming in recommended :)
-
-### Without simulator
-![nosim](/documentation/media/Smarchitecture_nosim.png)
-
-### With simulator
-The simulator is split into 3 separate nodes to avoid too many lines overlapping, but it is the same sim.
-
-![withsim](/documentation/media/Smarchitecture_withsim.png)
+![](./media/smarchitecture_diagram.png)
 
 
-## Example workflows:
-- **Controller dev**
-  - SIM -> GT state -> HAL-Low -> do-thing Action Server -> actuation -> SIM
-- **DR/SLAM dev**
-  - SIM -> drive around manually
-  - SIM -> sensor data -> vehicle-nodes for DR  -> state -> estimate
-  - SIM -> GT state
-  - Compare estimate vs GT
-- **Officer dev**
-  - SIM -> SmarcTopics -> state -> officer ->  state+cmd -> WARA-PS API -> SIM and back
-- **Real vehicle**
-  - Vehicle -> Sensor data -> vehicle-nodes ->  
-  	- SmarcTopics -> officer -> WARA-PS API -> SIM(C2) -> cmd -> WARA-PS API -> officer -> cmd ->
-	- state -> HAL-Low -> state ->
-  - *state and cmd from above lines* -> do-something-action-server (GentlerActionServer) -> actuation -> Vehicle
