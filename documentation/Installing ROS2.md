@@ -103,7 +103,7 @@ rosdep update
 ### Dependencies of this repo
 ```bash
 cd colcon_ws
-./src/smarc2/scripts/rosdep_install_from_src.sh
+rosdep install --from-paths src --rosdistro humble -y --ignore-src
 ```
 
 ### Build

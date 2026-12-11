@@ -34,6 +34,20 @@ the WARA-PS MQTT Broker instead, use uncomment the last two lines instead.
 
 In the beginning of the script, you can set whether you're on SAM or not.
 
+#### Over a VPN (example for current SAM config)
+To be on the sam ROS network than SAM, add this to your .bashrc file
+```
+export ROS_DISCOVERY_SERVER=192.168.2.92:11811 # SAM's local ip 
+export ROS_DOMAIN_ID=1  # Ensure all devices use the same domain ID
+export FASTRTPS_DEFAULT_PROFILES_FILE=/home/you/your/favorite/path/custom_fastdds_profiles.xml
+export ROS_SUPER_CLIENT=TRUE # Necessary for rviz2
+```
+Place the custom_fastdds_profiles.xml file in the path you've specified above and refresh your .bashrc. 
+Now you can talk with SAM over ROS. Comment out these lines if you're using ROS in a different setup.
+
+If you want to set the server in your vehicle, install the fastdds-discovery daemon (`apt install fastdds-tools`) and write the IP of your vehicle in ROS_DISCOVERY_SERVER
+
+
 ### dji_bringup.sh
 
 Launches everything related to DJI drones and the ALARS project.
