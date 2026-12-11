@@ -26,6 +26,10 @@ It can be run by anyone without special installation or hardware requirements or
 - If it is a vehicle-specific _anything_, make a folder with vehicles name in the relevant top-level directory for it. Ex: `sam_diving_controller` lives under `behaviours/sam/sam_diving_controller`.
 
 **Folders:**
+- [.github/workflows](/.github/workflows/): 
+Home of CI.
+It is heavily recommended to produce at the very least some smoke tests for your robot.
+
 - [Behaviours](/behaviours/): 
 High-level constructs like action servers and the WARA-PS officer.
 These usually rely on many other packages to function. 
@@ -63,7 +67,8 @@ Vehicle bringups.
 Our Unity simulation and related scripts.
 
 - [Utilities](/utilities/):
-Packages that by themselves aren't very useful, but contain commonly used things like LATLON <-> UTM conversion services, simple motion planners like a dubins vehicle and similar.
+Shared, general-pupose packages.
+Some commonly used ones: `smarc_georef_cpp`, `expect_topics`, `str_json_mqtt_bridge`, `geofence_checker`
 
 - [Vehicles](/vehicles/)
 URDFs, captains and similar vehicle-specific drivers, usually as submodules.
