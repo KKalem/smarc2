@@ -4,8 +4,9 @@
 
 - [Install ROS2](/documentation/Installing%20ROS2.md)
 - [Create a new package](./documentation/Making%20a%20new%20package.md)
-- [Use git](/documentation/Contributing.md)
-- [Write an action for a robot](/examples/SuperSimpleActionServer.py): 
+- [Use git](/documentation/How%20to%20git.md.md)
+- [Ask for help effectively](/documentation/how_to_ask_for_help.md)
+- [Write an action for a robot](/documentation/examples/SuperSimpleActionServer.py): 
 This example implements an action server that hides ALL of the ROS from your beautiful control implementations. 
 It works with [the officer](./behaviours/smarc/waraps_officer/launch/waraps_officer.launch) out of the box.
 - [Check the SMaRChitecture](/documentation/Smarchitecture.md):
