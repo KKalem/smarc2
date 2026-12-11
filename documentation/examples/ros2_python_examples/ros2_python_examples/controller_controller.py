@@ -15,7 +15,7 @@ from tf_transformations import euler_from_quaternion
 try:
     from .pid_model import PIDModel # for ROS2
 except:
-    from pid_model import PIDModel # for non-ros
+    from documentation.examples.ros2_python_examples.ros2_python_examples.pid_model import PIDModel # for non-ros
 
 class ControllerController:
     """
@@ -71,7 +71,7 @@ class ControllerController:
 
 
 if __name__ == "__main__":
-    from sam_view import SAMView
+    from documentation.examples.ros2_python_examples.ros2_python_examples.sam_view import SAMView
 
     rclpy.init(args=sys.argv)
     node = rclpy.create_node("ControllerControllerTestNode")
