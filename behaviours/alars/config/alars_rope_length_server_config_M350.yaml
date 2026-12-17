@@ -1,0 +1,23 @@
+/**:
+  ros__parameters:
+    # --- the measurement ---
+    # how many lift/lower cycles to repeat
+    'num_cycles': 3
+    # load cell reads the hanging weight in kg
+    'high_load_kg': 1.0      # "the load has jumped" at or above this
+    'low_load_kg': 0.15      # "the load is significantly lower" at or below this
+    # how hard to move
+    'lift_speed_mps': 0.5    # while looking for the load jump
+    'lower_speed_mps': 0.1   # slowly, until the load drops
+    # safety: stop the action if the event does not happen within these distances
+    'max_lift_distance_m': 5.0
+    'max_lower_distance_m': 6.0
+    # how long the load must stay on one side of the threshold
+    # to count as a real crossing (vs a noise blip)
+    'high_confirm_time_s': 0.5
+    'low_confirm_time_s': 1.0
+    # load cell smoothing window, samples at 10 Hz
+    'smoothing_window': 5
+    # stale data fails the goal
+    'max_odom_age_s': 1.0
+    'max_load_cell_age_s': 1.0
