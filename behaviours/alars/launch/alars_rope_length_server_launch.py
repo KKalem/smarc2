@@ -23,7 +23,7 @@ def generate_launch_description():
     use_sim_time = LaunchConfiguration('use_sim_time')
 
     config_dir = os.path.join(get_package_share_directory('alars'), 'config')
-    config_file = PathJoinSubstitution([config_dir, 'alars_rope_length_server_config_M350.yaml'])
+    config_file = PathJoinSubstitution([config_dir, 'alars_rope_length_config_defaults.yaml'])
 
     node = Node(
         package='alars',

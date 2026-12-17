@@ -134,6 +134,20 @@ class DroneState():
     def now_float(self) -> float:
         now_stamp = self._node.get_clock().now().to_msg()
         return now_stamp.sec + now_stamp.nanosec * 1e-9
+
+    def param(self, name: str, default) -> str | float | int | bool:
+        """declare_parameter + read, in one line. The read type follows the default's type:
+        bool -> bool_value, int -> integer_value, float -> double_value, str -> string_value."""
+        value = self._node.declare_parameter(name, default).get_parameter_value()
+        if isinstance(default, bool):
+            return value.bool_value
+        if isinstance(default, int):
+            return value.integer_value
+        if isinstance(default, float):
+            return value.double_value
+        if isinstance(default, str):
+            return value.string_value
+        raise TypeError(f"param({name!r}): unsupported default type {type(default).__name__}")
     
     def _loginfo(self, msg: str):
         self._node.get_logger().info(msg)

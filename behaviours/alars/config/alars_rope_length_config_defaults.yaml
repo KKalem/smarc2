@@ -9,15 +9,20 @@
     # how hard to move
     'lift_speed_mps': 0.5    # while looking for the load jump
     'lower_speed_mps': 0.1   # slowly, until the load drops
-    # safety: stop the action if the event does not happen within these distances
-    'max_lift_distance_m': 5.0
-    'max_lower_distance_m': 6.0
+    # safety: all distance limits are relative to the z the drone started at.
+    # Fail the goal if the event does not happen within these distances.
+    'max_lift_distance_m': 5.0    # load must jump this far above the start z
+    'max_lower_distance_m': 6.0   # load must drop this far below the start z
     # how long the load must stay on one side of the threshold
     # to count as a real crossing (vs a noise blip)
     'high_confirm_time_s': 0.5
     'low_confirm_time_s': 1.0
+    # after success OR failure the drone flies back to the start z and holds
+    'return_speed_mps': 0.1       # how fast to go home
+    'return_tolerance_m': 0.1     # "arrived back" when this close to the start z
     # load cell smoothing window, samples at 10 Hz
     'smoothing_window': 5
-    # stale data fails the goal
-    'max_odom_age_s': 1.0
+    # stale data: a stale position aborts in place (cannot navigate without it),
+    # a stale load cell fails the goal but still returns home first
+    'max_pos_age_s': 1.0
     'max_load_cell_age_s': 1.0
