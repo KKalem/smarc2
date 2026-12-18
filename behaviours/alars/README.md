@@ -165,8 +165,6 @@ The goal JSON may override the rosparams: `num-cycles`, `high-load-kg`,
 `max-lower-distance-m`, `high-confirm-time-s`, `low-confirm-time-s`. An empty
 `{}` just uses the parameters in `config/alars_z_probe_config_defaults.yaml`.
 
-Start the action with the rope slack: if the load cell already reads above
-`high_load_kg` when the goal starts, the goal is refused. The goal also fails
-if the load does not jump within `max_lift_distance_m` above the start z, or
-does not drop within `max_lower_distance_m` below it. Cancelling the action
-holds the drone in place.
+The goal fails if the load does not jump within `max_lift_distance_m` above the
+start z, or does not drop within `max_lower_distance_m` below it. Cancelling the
+action holds the drone in place.

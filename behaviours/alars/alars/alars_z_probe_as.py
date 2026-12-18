@@ -239,11 +239,6 @@ class ZProbeAction():
                     return None, ''
                 return False, 'No position or load cell data received.'
 
-            if self._load_cell_weight >= self._high_load:
-                return False, (f'Load cell already reads {self._load_cell_weight:.2f} kg '
-                               f'>= high threshold {self._high_load:.2f} kg. '
-                               f'Start the action with the rope slack.')
-
             self._start_z = self._drone_state.drone_in_map.pose.position.z
             self._phase = _Phase.LIFT
             self._loginfo(f"Starting probed_z measurement, cycle 1/{self._num_cycles}, "
