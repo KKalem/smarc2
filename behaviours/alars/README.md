@@ -130,23 +130,23 @@ A simple PD controller which subscribes onto estimated rope force topic and trie
 
 Does not take any goal params, run with: `ros2 action send_goal /M350/alars_balloon_mode smarc_msgs/action/BaseAction '{"goal": {"data": "{\"a\": 1}"}}'`
 
-## Alars Rope Length
-Measures the rope length by lifting the drone until the load cell
+## Alars Probed_z
+Measures the probed_z by lifting the drone until the load cell
 (`sensor/load_cell_weight`, kg) reports high-enough load, then slowly moving down
 until the load gets significantly lower again. This lift/lower cycle is repeated
 `num_cycles` times (rosparam, default 3).
 
 For each cycle it records the drone's **z in the map frame** (from
 `DroneState.drone_in_map`) at the moment the load jumps up, and prints that
-distance from the map frame as the "rope length" — per cycle, plus mean and
+distance from the map frame as the "probed_z" — per cycle, plus mean and
 median:
 
 ```
-Rope length (drone z in M350/map at the load jump):
+Probed_z (drone z in M350/map at the load jump):
   cycle 1: 2.953 m
   cycle 2: 3.011 m
   cycle 3: 2.987 m
-ROPE LENGTH: mean 2.984 m, median 2.987 m
+PROBED_Z: mean 2.984 m, median 2.987 m
 ```
 
 All distance limits are measured relative to the z the drone started at. After
@@ -156,14 +156,14 @@ only failure that aborts in place: without knowing where we are we cannot fly
 home. Any other failure (stale load cell, guard trip) returns home first.
 
 Launch with:
-`ros2 launch alars alars_rope_length_server_launch.py robot_name:=M350`
+`ros2 launch alars alars_z_probe_server_launch.py robot_name:=M350`
 
-Send a goal with `ros2 action send_goal /M350/alars_rope_length smarc_msgs/action/BaseAction '{"goal": {"data": "{}"}}' --feedback`
+Send a goal with `ros2 action send_goal /M350/alars_z_probe smarc_msgs/action/BaseAction '{"goal": {"data": "{}"}}' --feedback`
 The goal JSON may override the rosparams (kebab-case: `num-cycles`,
 `high-load-kg`, `low-load-kg`, `lift-speed-mps`, `lower-speed-mps`,
 `max-lift-distance-m`, `max-lower-distance-m`, `high-confirm-time-s`,
 `low-confirm-time-s`); `{}` just uses the parameters in
-`config/alars_rope_length_config_defaults.yaml`.
+`config/alars_z_probe_config_defaults.yaml`.
 
 Start the action with the rope slack: if the load cell already reads above
 `high_load_kg` when the goal starts, the goal is refused. Safety limits:

@@ -32,7 +32,7 @@ setup(
             "alars_move_to_damped_action_server = alars.alars_move_to_damped_as:main",
             "alars_estimate_length_and_damping_action_server = alars.alars_estimate_rope_swing_as:main",
             "alars_balloon_mode_action_server = alars.alars_balloon_mode_as:main",
-            "alars_rope_length_action_server = alars.alars_rope_length_as:main"
+            "alars_z_probe_action_server = alars.alars_z_probe_as:main"
         ],
     },
 )

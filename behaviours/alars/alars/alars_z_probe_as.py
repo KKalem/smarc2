@@ -1,12 +1,12 @@
 #!/usr/bin/python
 """
-alars_rope_length: measure the rope length by lifting the drone until the load
+alars_z_probe: measure the probed_z by lifting the drone until the load
 cell reports enough load, then slowly lowering until the load drops again.
 This lift/lower cycle is repeated several times (rosparam 'num_cycles').
 
 Each cycle records the drone's z in the map frame (from DroneState's
 drone_in_map) at the moment the load jumps up. That distance from the map
-frame is the reported "rope length": per cycle, and as mean/median over all
+frame is the reported "probed_z": per cycle, and as mean/median over all
 cycles.
 
 All distance limits are relative to the z the drone started at, and after a
@@ -46,7 +46,7 @@ class _Phase(enum.Enum):
     RETURN = enum.auto()
 
 
-class RopeLengthAction():
+class ZProbeAction():
     def __init__(self,
                  node: Node):
         self._node: Node = node
@@ -97,7 +97,7 @@ class RopeLengthAction():
 
         self._as = GentlerActionServer(
             node,
-            "alars_rope_length",
+            "alars_z_probe",
             self._on_goal_received,
             self._on_cancel_received,
             self._prepare_loop,
@@ -150,7 +150,7 @@ class RopeLengthAction():
         if self._high_confirm < 0.0 or self._low_confirm < 0.0:
             return False, 'confirm times must be >= 0.'
 
-        self._loginfo(f"Accepted rope length goal: {self._num_cycles} cycles, "
+        self._loginfo(f"Accepted probed_z goal: {self._num_cycles} cycles, "
                       f"high {self._high_load:.2f} kg, low {self._low_load:.2f} kg, "
                       f"up {self._lift_speed:.2f} m/s, down {self._lower_speed:.2f} m/s")
         return True, ''
@@ -221,8 +221,8 @@ class RopeLengthAction():
         mean = float(np.mean(self._measurements))
         median = float(np.median(self._measurements))
         lines = '\n'.join(f'  cycle {i + 1}: {m:.3f} m' for i, m in enumerate(self._measurements))
-        self._final_feedback = (f'Rope length (drone z in {self.MAP_FRAME} at the load jump):\n{lines}\n'
-                                f'ROPE LENGTH: mean {mean:.3f} m, median {median:.3f} m')
+        self._final_feedback = (f'Probed_z (drone z in {self.MAP_FRAME} at the load jump):\n{lines}\n'
+                                f'PROBED_Z: mean {mean:.3f} m, median {median:.3f} m')
         self._loginfo(self._final_feedback)
 
     # ---- the loop ----
@@ -246,7 +246,7 @@ class RopeLengthAction():
 
             self._start_z = self._drone_state.drone_in_map.pose.position.z
             self._phase = _Phase.LIFT
-            self._loginfo(f"Starting rope length measurement, cycle 1/{self._num_cycles}, "
+            self._loginfo(f"Starting probed_z measurement, cycle 1/{self._num_cycles}, "
                           f"start z={self._start_z:.3f} m in {self.MAP_FRAME}, "
                           f"load {self._load_cell_weight:.2f} kg")
             return None, ''
@@ -371,15 +371,15 @@ class RopeLengthAction():
                 state += f' after failure: {self._failure_reason}'
         return (f'Cycle {self._cycle}/{self._num_cycles}, {state}: '
                 f'load {load} kg (high {self._high_load:.2f} / low {self._low_load:.2f}), '
-                f'z {z} m in map. Rope length so far [{measured}] m')
+                f'z {z} m in map. Probed_z so far [{measured}] m')
 
 
 def main(args=None):
     rclpy.init(args=args)
 
-    node = Node("alars_rope_length_action_server")
+    node = Node("alars_z_probe_action_server")
 
-    rope_length_action = RopeLengthAction(node)
+    z_probe_action = ZProbeAction(node)
 
     executor = MultiThreadedExecutor()
     rclpy.spin(node, executor=executor)
