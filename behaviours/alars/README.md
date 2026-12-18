@@ -130,16 +130,15 @@ A simple PD controller which subscribes onto estimated rope force topic and trie
 
 Does not take any goal params, run with: `ros2 action send_goal /M350/alars_balloon_mode smarc_msgs/action/BaseAction '{"goal": {"data": "{\"a\": 1}"}}'`
 
-## Alars Probed_z
-Measures the probed_z by lifting the drone until the load cell
-(`sensor/load_cell_weight`, kg) reports high-enough load, then slowly moving down
-until the load gets significantly lower again. This lift/lower cycle is repeated
-`num_cycles` times (rosparam, default 3).
+## Alars z_probe
+Probes the z where the load jumps up: it lifts the drone until the load cell
+(`sensor/load_cell_weight`, kg) reports a high-enough load, then slowly lowers
+until the load drops again. This lift/lower cycle is repeated `num_cycles`
+times (rosparam, default 3).
 
-For each cycle it records the drone's **z in the map frame** (from
-`DroneState.drone_in_map`) at the moment the load jumps up, and prints that
-distance from the map frame as the "probed_z" — per cycle, plus mean and
-median:
+Each cycle records the drone's **z in the map frame** (from
+`DroneState.drone_in_map`) at the moment the load jumps up. That distance from
+the map frame is the `probed_z`, reported per cycle plus mean and median:
 
 ```
 Probed_z (drone z in M350/map at the load jump):
@@ -149,24 +148,25 @@ Probed_z (drone z in M350/map at the load jump):
 PROBED_Z: mean 2.984 m, median 2.987 m
 ```
 
-All distance limits are measured relative to the z the drone started at. After
-a **successful or failed** measurement the drone flies back to that start z
-(`return_speed_mps`) and holds there. A stale or missing **position** is the
-only failure that aborts in place: without knowing where we are we cannot fly
+All distance limits are relative to the z the drone started at. After a
+**successful or failed** measurement, the drone flies back to that start z
+(`return_speed_mps`) and holds. A stale or missing **position** is the only
+failure that aborts in place — without knowing where we are, we cannot fly
 home. Any other failure (stale load cell, guard trip) returns home first.
 
 Launch with:
 `ros2 launch alars alars_z_probe_server_launch.py robot_name:=M350`
 
-Send a goal with `ros2 action send_goal /M350/alars_z_probe smarc_msgs/action/BaseAction '{"goal": {"data": "{}"}}' --feedback`
-The goal JSON may override the rosparams (kebab-case: `num-cycles`,
-`high-load-kg`, `low-load-kg`, `lift-speed-mps`, `lower-speed-mps`,
-`max-lift-distance-m`, `max-lower-distance-m`, `high-confirm-time-s`,
-`low-confirm-time-s`); `{}` just uses the parameters in
-`config/alars_z_probe_config_defaults.yaml`.
+Send a goal with:
+`ros2 action send_goal /M350/alars_z_probe smarc_msgs/action/BaseAction '{"goal": {"data": "{}"}}' --feedback`
+
+The goal JSON may override the rosparams: `num-cycles`, `high-load-kg`,
+`low-load-kg`, `lift-speed-mps`, `lower-speed-mps`, `max-lift-distance-m`,
+`max-lower-distance-m`, `high-confirm-time-s`, `low-confirm-time-s`. An empty
+`{}` just uses the parameters in `config/alars_z_probe_config_defaults.yaml`.
 
 Start the action with the rope slack: if the load cell already reads above
-`high_load_kg` when the goal starts, the goal is refused. Safety limits:
-the goal fails if the load does not jump within `max_lift_distance_m` above the
-start z, or does not drop within `max_lower_distance_m` below it. Cancelling
-the action holds the drone in place.
+`high_load_kg` when the goal starts, the goal is refused. The goal also fails
+if the load does not jump within `max_lift_distance_m` above the start z, or
+does not drop within `max_lower_distance_m` below it. Cancelling the action
+holds the drone in place.
