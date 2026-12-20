@@ -149,10 +149,13 @@ PROBED_Z: mean 2.984 m, median 2.987 m
 ```
 
 All distance limits are relative to the z the drone started at. After a
-**successful or failed** measurement, the drone flies back to that start z
-(`return_speed_mps`) and holds. A stale or missing **position** is the only
-failure that aborts in place — without knowing where we are, we cannot fly
-home. Any other failure (stale load cell, guard trip) returns home first.
+**failed** measurement, the drone flies back to that start z
+(`return_speed_mps`) and holds; after a **successful** one it does the same,
+unless `finish-at-probed-z` is set, in which case it holds at the probed z
+(median over cycles) instead — where the rope is just touching the floor.
+A stale or missing **position** is the only failure that aborts in place —
+without knowing where we are, we cannot fly home. Any other failure (stale
+load cell, guard trip) returns home first.
 
 Launch with:
 `ros2 launch alars alars_z_probe_server_launch.py robot_name:=M350`
@@ -162,8 +165,9 @@ Send a goal with:
 
 The goal JSON may override the rosparams: `num-cycles`, `high-load-kg`,
 `low-load-kg`, `lift-speed-mps`, `lower-speed-mps`, `max-lift-distance-m`,
-`max-lower-distance-m`, `high-confirm-time-s`, `low-confirm-time-s`. An empty
-`{}` just uses the parameters in `config/alars_z_probe_config_defaults.yaml`.
+`max-lower-distance-m`, `high-confirm-time-s`, `low-confirm-time-s`,
+`finish-at-probed-z`. An empty `{}` just uses the parameters in
+`config/alars_z_probe_config_defaults.yaml`.
 
 The goal fails if the load does not jump within `max_lift_distance_m` above the
 start z, or does not drop within `max_lower_distance_m` below it. Cancelling the

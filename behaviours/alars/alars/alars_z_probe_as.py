@@ -10,10 +10,12 @@ frame is the reported "probed_z": per cycle, and as mean/median over all
 cycles.
 
 All distance limits are relative to the z the drone started at, and after a
-successful or failed measurement the drone returns to that start z and holds
-there. The only exception is a stale/missing POSITION: then we do not know
-where we are and cannot fly home safely, so we abort in place. Any other
-failure (stale load cell, guard trip) still returns home first.
+failed measurement the drone returns to that start z and holds there. After a
+successful measurement it does the same, unless 'finish_at_probed_z' is set:
+then it holds at the probed z (median over cycles) instead, where the rope is
+just touching the floor. The only exception is a stale/missing POSITION: then
+we do not know where we are and cannot fly home safely, so we abort in place.
+Any other failure (stale load cell, guard trip) still returns home first.
 """
 
 import enum
@@ -70,6 +72,7 @@ class ZProbeAction():
         self.LOW_CONFIRM_TIME: float = self._drone_state.param('low_confirm_time_s', 1.0)
         self.RETURN_SPEED: float = self._drone_state.param('return_speed_mps', 0.1)
         self.RETURN_TOLERANCE: float = self._drone_state.param('return_tolerance_m', 0.1)
+        self.FINISH_AT_PROBED_Z: bool = self._drone_state.param('finish_at_probed_z', False)
         self.SMOOTHING_WINDOW: int = self._drone_state.param('smoothing_window', 5)
         self.MAX_POS_AGE: float = self._drone_state.param('max_pos_age_s', 1.0)
         self.MAX_LOAD_CELL_AGE: float = self._drone_state.param('max_load_cell_age_s', 1.0)
@@ -135,6 +138,7 @@ class ZProbeAction():
             self._max_lower = float(goal_request.get('max-lower-distance-m', self.MAX_LOWER_DISTANCE))
             self._high_confirm = float(goal_request.get('high-confirm-time-s', self.HIGH_CONFIRM_TIME))
             self._low_confirm = float(goal_request.get('low-confirm-time-s', self.LOW_CONFIRM_TIME))
+            self._finish_at_probed_z = bool(goal_request.get('finish-at-probed-z', self.FINISH_AT_PROBED_Z))
         except (TypeError, ValueError):
             self._loginfo(f"Goal request has an invalid field, received: {goal_request}")
             return False, 'Goal request has an invalid field.'
@@ -152,7 +156,8 @@ class ZProbeAction():
 
         self._loginfo(f"Accepted probed_z goal: {self._num_cycles} cycles, "
                       f"high {self._high_load:.2f} kg, low {self._low_load:.2f} kg, "
-                      f"up {self._lift_speed:.2f} m/s, down {self._lower_speed:.2f} m/s")
+                      f"up {self._lift_speed:.2f} m/s, down {self._lower_speed:.2f} m/s, "
+                      f"finish at probed_z: {self._finish_at_probed_z}")
         return True, ''
 
     def _on_cancel_received(self) -> bool:
@@ -166,6 +171,8 @@ class ZProbeAction():
         self._cycle = 1
         self._measurements: list[float] = []
         self._start_z: float | None = None
+        self._probed_z_median: float | None = None
+        self._return_z: float | None = None    # where RETURN flies to: start z, or the probed z
         # sample history (t, z in map, load kg); kept across the whole goal,
         # so the load while moving down uses the same running samples as the lift
         self._samples: list[tuple[float, float, float]] = []
@@ -213,6 +220,7 @@ class ZProbeAction():
     def _begin_return(self, reason: str):
         """Stop moving, remember the failure, go back to the start z and finish there."""
         self._failure_reason = reason
+        self._return_z = self._start_z
         self._loginfo(f"Measurement failed: {reason} Returning to start z={self._start_z:.3f} m in {self.MAP_FRAME}.")
         self._publish_velocity(0.0)
         self._phase = _Phase.RETURN
@@ -220,6 +228,7 @@ class ZProbeAction():
     def _print_summary(self):
         mean = float(np.mean(self._measurements))
         median = float(np.median(self._measurements))
+        self._probed_z_median = median
         lines = '\n'.join(f'  cycle {i + 1}: {m:.3f} m' for i, m in enumerate(self._measurements))
         self._final_feedback = (f'Probed_z (drone z in {self.MAP_FRAME} at the load jump):\n{lines}\n'
                                 f'PROBED_Z: mean {mean:.3f} m, median {median:.3f} m')
@@ -329,6 +338,9 @@ class ZProbeAction():
                               f"({drop_load:.2f} kg <= {self._low_load:.2f} kg) at z={drop_z:.3f} m in {self.MAP_FRAME}.")
                 if self._cycle >= self._num_cycles:
                     self._print_summary()
+                    # on success: hold at the probed z (rope just touching the floor),
+                    # or back at the start z if the option is off
+                    self._return_z = self._probed_z_median if self._finish_at_probed_z else self._start_z
                     self._phase = _Phase.RETURN
                 else:
                     self._cycle += 1
@@ -341,13 +353,13 @@ class ZProbeAction():
                 self._drop_candidate_since = None
             return None, ''
 
-        # RETURN: go back to the start z, then finish (success or the stored failure)
-        dz = z - self._start_z
+        # RETURN: go back to the return z, then finish (success or the stored failure)
+        dz = z - self._return_z
         if abs(dz) <= self.RETURN_TOLERANCE:
             self._publish_velocity(0.0)
             if self._failure_reason is not None:
                 return False, self._failure_reason
-            self._loginfo(f"Back at start z={self._start_z:.3f} m. Holding in place.")
+            self._loginfo(f"Back at return z={self._return_z:.3f} m. Holding in place.")
             return True, ''
         self._publish_velocity(self.RETURN_SPEED if dz < 0 else -self.RETURN_SPEED)
         return None, ''
@@ -361,7 +373,7 @@ class ZProbeAction():
         measured = ', '.join(f'{m:.2f}' for m in self._measurements) if self._measurements else 'none'
         state = f'phase {self._phase.name}'
         if self._phase == _Phase.RETURN:
-            state = 'returning to start z'
+            state = f'returning to z={self._return_z:.3f} m'
             if self._failure_reason is not None:
                 state += f' after failure: {self._failure_reason}'
         return (f'Cycle {self._cycle}/{self._num_cycles}, {state}: '
