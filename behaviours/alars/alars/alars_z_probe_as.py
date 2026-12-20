@@ -138,10 +138,15 @@ class ZProbeAction():
             self._max_lower = float(goal_request.get('max-lower-distance-m', self.MAX_LOWER_DISTANCE))
             self._high_confirm = float(goal_request.get('high-confirm-time-s', self.HIGH_CONFIRM_TIME))
             self._low_confirm = float(goal_request.get('low-confirm-time-s', self.LOW_CONFIRM_TIME))
-            self._finish_at_probed_z = bool(goal_request.get('finish-at-probed-z', self.FINISH_AT_PROBED_Z))
         except (TypeError, ValueError):
             self._loginfo(f"Goal request has an invalid field, received: {goal_request}")
             return False, 'Goal request has an invalid field.'
+
+        # bool() would turn the json string 'false' into True, so require a real bool
+        self._finish_at_probed_z = goal_request.get('finish-at-probed-z', self.FINISH_AT_PROBED_Z)
+        if not isinstance(self._finish_at_probed_z, bool):
+            return False, (f"'finish-at-probed-z' must be a json true/false, "
+                           f"got {self._finish_at_probed_z!r}.")
 
         if self._num_cycles < 1:
             return False, 'num-cycles must be >= 1.'
@@ -173,8 +178,9 @@ class ZProbeAction():
         self._start_z: float | None = None
         self._probed_z_median: float | None = None
         self._return_z: float | None = None    # where RETURN flies to: start z, or the probed z
-        # sample history (t, z in map, load kg); kept across the whole goal,
-        # so the load while moving down uses the same running samples as the lift
+        # sample history (t, z in map, load kg); not reset between cycles, so the
+        # load while moving down uses the same running samples as the lift, but
+        # only the last SAMPLE_BUFFER_MAX of them (6 s at LOOP_FREQUENCY) are kept
         self._samples: list[tuple[float, float, float]] = []
         self._lift_candidate: tuple[float, float, float] | None = None
         self._lift_candidate_since: float | None = None
@@ -259,6 +265,9 @@ class ZProbeAction():
         # means we do not know where we are, so abort in place rather than guess.
         pos_reason = self._position_is_stale()
         if pos_reason is not None:
+            # zero the setpoint before aborting: the last one was a motion
+            # velocity, and every other stop path publishes 0.0 first
+            self._publish_velocity(0.0)
             return False, pos_reason
         z = self._drone_state.drone_in_map.pose.position.z
 

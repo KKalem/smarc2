@@ -17,9 +17,10 @@
     # to count as a real crossing (vs a noise blip)
     'high_confirm_time_s': 0.5
     'low_confirm_time_s': 1.0
-    # after success OR failure the drone flies back to the start z and holds
+    # after a failed measurement the drone flies back to the start z and holds;
+    # after a successful one it does the same, unless finish_at_probed_z is set
     'return_speed_mps': 0.1       # how fast to go home
-    'return_tolerance_m': 0.1     # "arrived back" when this close to the start z
+    'return_tolerance_m': 0.1     # "arrived" when this close to the return z
     # if true, after a SUCCESSFUL measurement the drone holds at the probed z
     # (median over cycles) instead of returning to the start z
     'finish_at_probed_z': false
