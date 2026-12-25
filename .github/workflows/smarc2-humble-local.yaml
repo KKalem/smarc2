@@ -126,7 +126,10 @@ jobs:
 
       - name: Rosdep
         shell: bash
-        run: bash colcon_ws/src/${{ github.event.repository.name }}/.github/workflows/04_rosdep.sh
+        run: |
+          # Container images prune /var/lib/apt/lists/*; hosted runners do not.
+          apt-get update
+          bash colcon_ws/src/${{ github.event.repository.name }}/.github/workflows/04_rosdep.sh
 
       - name: Build workspace
         shell: bash
