@@ -1,0 +1,199 @@
+# SMaRC2 Base on Humble — self-hosted (local, containerised) pilot.
+#
+# Same tests as smarc2-humble.yaml, but run on the self-hosted runner on
+# the local host instead of a GitHub-hosted ubuntu-22.04 VM:
+#
+#   * `prepare-image` (host) builds smarc2/ci-runner:humble from
+#     docker/local-ci/Dockerfile. The ROS/tooling layer is cached by
+#     Docker, so repeat builds are a no-op unless the Dockerfile changes.
+#   * `build-and-test` runs inside that image. No repo is baked into the
+#     image: actions/checkout shallow-clones (fetch-depth: 1) into
+#     colcon_ws/src/<repo> at job time, and submodules are fetched
+#     shallow (--depth 1). The image is discarded after the job.
+#
+# 01_install_ros.sh is skipped when ROS is already present in the image
+# (it is); on a plain ubuntu runner the guard is false and it runs as
+# before. All other steps are the hosted workflow's, verbatim.
+#
+# Requires a self-hosted runner labelled `self-hosted, smarc2, humble`
+# (see docker/local-ci/README.md and setup-runner.sh). Until one is
+# registered, jobs queue forever — run smarc2-humble.yaml meanwhile.
+
+name: SMaRC2 Base on Humble (local)
+
+on:
+  push:
+    branches: [humble]
+    paths:
+    - '**/CMakeLists.txt'
+    - '**/package.xml'
+    - '**/*.cmake'
+    - '**/*.c'
+    - '**/*.cc'
+    - '**/*.cpp'
+    - '**/*.cxx'
+    - '**/*.h'
+    - '**/*.hh'
+    - '**/*.hpp'
+    - '**/*.hxx'
+    - '**/*.msg'
+    - '**/*.srv'
+    - '**/*.action'
+    - '**/*.idl'
+    - '.github/workflows/smarc2-humble-local.yaml'
+    - '.github/workflows/*.sh'
+    - 'utilities/str_json_mqtt_bridge/**'
+    - 'utilities/expect_topics/**'
+    - 'behaviours/smarc/waraps_officer/**'
+    - 'behaviours/smarc/smarc_action_base/**'
+    - 'utilities/smarc_utilities/**'
+    - 'utilities/smarc_georef_cpp/**'
+  pull_request:
+    branches: [humble]
+    paths:
+    - '**/CMakeLists.txt'
+    - '**/package.xml'
+    - '**/*.cmake'
+    - '**/*.c'
+    - '**/*.cc'
+    - '**/*.cpp'
+    - '**/*.cxx'
+    - '**/*.h'
+    - '**/*.hh'
+    - '**/*.hpp'
+    - '**/*.hxx'
+    - '**/*.msg'
+    - '**/*.srv'
+    - '**/*.action'
+    - '**/*.idl'
+    - '.github/workflows/smarc2-humble-local.yaml'
+    - '.github/workflows/*.sh'
+    - 'utilities/str_json_mqtt_bridge/**'
+    - 'utilities/expect_topics/**'
+    - 'behaviours/smarc/waraps_officer/**'
+    - 'behaviours/smarc/smarc_action_base/**'
+    - 'utilities/smarc_utilities/**'
+    - 'utilities/smarc_georef_cpp/**'
+  workflow_dispatch:
+
+# One local runner, one job at a time: the live tests use a fixed
+# ROS_DOMAIN_ID and a fixed mosquitto port, and the host is a shared box.
+concurrency:
+  group: smarc2-humble-local
+  cancel-in-progress: false
+
+jobs:
+  prepare-image:
+    runs-on: [self-hosted, smarc2, humble]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+      - name: Build CI image (ROS layer cached by Docker)
+        run: |
+          docker build -t smarc2/ci-runner:humble \
+            -f docker/local-ci/Dockerfile docker/local-ci
+
+  build-and-test:
+    needs: prepare-image
+    runs-on: [self-hosted, smarc2, humble]
+    container:
+      image: smarc2/ci-runner:humble
+      pull: false
+    env:
+      ROS_DOMAIN_ID: 1
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: colcon_ws/src/${{ github.event.repository.name }}
+          fetch-depth: 1
+
+      - name: Install ROS 2 Humble (skipped if preinstalled in image)
+        shell: bash
+        run: |
+          if [ -f /opt/ros/humble/setup.bash ]; then
+            echo "ROS 2 Humble preinstalled in image, skipping 01_install_ros.sh"
+          else
+            bash colcon_ws/src/${{ github.event.repository.name }}/.github/workflows/01_install_ros.sh
+          fi
+
+      - name: Get base submodules (shallow)
+        shell: bash
+        run: |
+          cd colcon_ws/src/${{ github.event.repository.name }}
+          git submodule update --init --depth 1 external_packages/mqtt_bridge/
+          git submodule update --init --depth 1 external_packages/ROS-TCP-Endpoint/
+
+      - name: Rosdep
+        shell: bash
+        run: bash colcon_ws/src/${{ github.event.repository.name }}/.github/workflows/04_rosdep.sh
+
+      - name: Build workspace
+        shell: bash
+        working-directory: colcon_ws
+        run: |
+          source /opt/ros/humble/setup.bash
+          colcon build --symlink-install
+
+      - name: Setup tmux logging
+        shell: bash
+        working-directory: colcon_ws
+        run: |
+          source install/setup.bash
+          tmux start-server \; set-option -g exit-empty off
+          LOGGER="$GITHUB_WORKSPACE/colcon_ws/src/${{ github.event.repository.name }}/.github/workflows/log_tmux_pane.sh"
+          tmux set-hook -g after-new-session \
+            "run-shell '$LOGGER \"#{pane_id}\" \"#{session_name}\" \"#{window_index}\" \"#{pane_index}\"'"
+
+          tmux set-hook -g after-new-window \
+            "run-shell '$LOGGER \"#{pane_id}\" \"#{session_name}\" \"#{window_index}\" \"#{pane_index}\"'"
+
+          tmux set-hook -g after-split-window \
+            "run-shell '$LOGGER \"#{pane_id}\" \"#{session_name}\" \"#{window_index}\" \"#{pane_index}\"'"
+
+      - name: waraps_officer tests
+        shell: bash
+        working-directory: colcon_ws
+        run: |
+          # Each test file runs in its own tmux session, one after another, so the
+          # last step prints each file's output on its own.
+          tests="$GITHUB_WORKSPACE/colcon_ws/src/${{ github.event.repository.name }}/behaviours/smarc/waraps_officer/test"
+          failed=()
+          for test_file in "$tests"/test_*.py; do
+            name=$(basename "$test_file" .py)
+            status="$RUNNER_TEMP/$name.status"
+            tmux new-session -d -s "$name" -c "$GITHUB_WORKSPACE/colcon_ws"
+            tmux send-keys -t "$name" "source install/setup.bash && colcon test --packages-select waraps_officer --event-handlers console_direct+ --pytest-args $test_file && colcon test-result --verbose; echo \$? > $status" Enter
+            for _ in $(seq 300); do
+              [ -f "$status" ] && break
+              sleep 1
+            done
+            if [ ! -f "$status" ]; then
+              echo "$name: no result after 300 s"
+              failed+=("$name")
+            elif [ "$(cat "$status")" != 0 ]; then
+              echo "$name: failed"
+              failed+=("$name")
+            else
+              echo "$name: passed"
+            fi
+          done
+          [ ${#failed[@]} -eq 0 ] || { echo "Failed: ${failed[*]}"; exit 1; }
+
+      - name: str_json_mqtt_bridge lives
+        shell: bash
+        working-directory: colcon_ws
+        run: |
+          source install/setup.bash
+          # The launch's own broker address, localhost:1889, and the stock config as shipped.
+          mosquitto -d -p 1889
+          ros2 launch str_json_mqtt_bridge waraps_bridge.launch > bridge.log 2>&1 &
+          ros2 run expect_topics expect_topics --ros-args -p timeout_sec:=60.0 -p topics_file:=waraps_bridge.yaml -r __ns:=/sam0/waraps || { cat bridge.log; exit 1; }
+
+      - name: Print tmux pane output and kill tmux server
+        if: always()
+        shell: bash
+        working-directory: colcon_ws/src/${{ github.event.repository.name }}/.github/workflows
+        run: |
+          sh print_tmux_logs.sh
+          tmux kill-server
